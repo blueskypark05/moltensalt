@@ -6,6 +6,7 @@ from app.dialogs import critical
 from app.select_widget import SelectWindow
 from core.data_calculation import calculate_raw_data, calculate_composition_data
 from app.graph import create_graph_canvases
+from app.phase_diagram import PhaseDiagramWindow
 
 class MainWidget(QWidget):
     def __init__(self, config):
@@ -16,7 +17,9 @@ class MainWidget(QWidget):
 
     def initsystem(self):
         self.filelist = []
+        self.records_by_file = []
         self.data = {}
+        self.composition = {}
         return
 
 
@@ -35,14 +38,21 @@ class MainWidget(QWidget):
         btn1.clicked.connect(self.open_file_dialog)
         layout.addWidget(btn1)
 
-        layout.addStretch()
-
         btn2 = QPushButton('select', self)
         btn2.clicked.connect(self.select_item)
         layout.addWidget(btn2)
 
+        layout.addStretch()
+
+        self.phase_button = QPushButton('phase diagram', self)
+        self.phase_button.clicked.connect(self.phase_diagram)
+        layout.addWidget(self.phase_button)
+        self.phase_button.setVisible(False)
+
         self.select_combobox = QComboBox(self)
-        self.select_combobox.addItems(['raw data', "composition"])
+        self.select_combobox.addItems(['raw data', "composition", "new composition"])
+        self.select_combobox.currentIndexChanged.connect(self.on_select_changed)
+        self.select_combobox.setCurrentIndex(0)
         layout.addWidget(self.select_combobox)
 
         btn3 = QPushButton('run', self)
@@ -96,12 +106,13 @@ class MainWidget(QWidget):
         file_dialog = FileWidget(self.filelist, self.config)
         file_dialog.show()
         if file_dialog.exec() == QDialog.DialogCode.Accepted:
-            data, filelist = file_dialog.get_saved_data()
+            records_by_file, filelist = file_dialog.get_saved_data()
             try:
-                tree = make_tree(data, self.config, filelist)
+                tree = make_tree(records_by_file, self.config, filelist)
             except ValueError as e:
                 critical("Data Processing Error", str(e), self)
                 return
+            self.records_by_file = records_by_file
             self.data = tree
             self.filelist = filelist
 
@@ -156,6 +167,7 @@ class MainWidget(QWidget):
         for canvas in graph_canvases:
             self.graph_layout.insertWidget(self.graph_layout.count() - 1, canvas,)
             self.graph_canvas.append(canvas)
+
     def export_data(self):
         return
 
@@ -168,3 +180,14 @@ class MainWidget(QWidget):
             canvas.deleteLater()
 
         self.graph_canvas.clear()
+
+    def phase_diagram(self):
+        phase_diagram = PhaseDiagramWindow(self.data, self.config, self.composition)
+        if phase_diagram.exec() == QDialog.DialogCode.Accepted:
+            self.composition = phase_diagram.get_composition_data()
+
+    def on_select_changed(self, index):
+        if self.select_combobox.currentText() == "new composition":
+            self.phase_button.setVisible(True)
+        else:
+            self.phase_button.setVisible(False)

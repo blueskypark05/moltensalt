@@ -113,7 +113,7 @@ class FileWidget(QDialog):
             file_info, export_data = AddFile(file_path, self.config)
             self.filelist.append(file_path)
             self.info_list.append(file_info)
-            self.data_list.append(export_data)
+            self.records_by_file.append(export_data)
         
         except ValueError as e:
             critical("Add File Error", str(e))
@@ -132,14 +132,14 @@ class FileWidget(QDialog):
         if 0 <= row < len(self.filelist):
             self.filelist.pop(row)
             self.info_list.pop(row)
-            self.data_list.pop(row)
+            self.records_by_file.pop(row)
             self.file_list_widget.takeItem(row)
         self.show_file_info(self.file_list_widget.currentRow())
 
     def clear_list(self):
         self.filelist.clear()
         self.info_list.clear()
-        self.data_list.clear()
+        self.records_by_file.clear()
         self.file_list_widget.clear()
         self.clear_file_info()
 
@@ -151,7 +151,7 @@ class FileWidget(QDialog):
                 webbrowser.open(url)
 
     def save_file(self):
-        self.export_data = self.data_list
+        self.export_data = self.records_by_file
         self.accept()
 
     def update_file_list(self):
@@ -180,14 +180,14 @@ class FileWidget(QDialog):
     def sort_file_list(self):
         if len(self.filelist) <= 1:
             return
-        zip_list = zip(self.filelist, self.info_list, self.data_list)
+        zip_list = zip(self.filelist, self.info_list, self.records_by_file)
         sorted_zip_list = sorted(zip_list, key=lambda x: Path(x[0]).name.lower())
-        self.filelist, self.info_list, self.data_list = map(list, zip(*sorted_zip_list))
+        self.filelist, self.info_list, self.records_by_file = map(list, zip(*sorted_zip_list))
 
     def load_init(self, filelist):
         self.source_dir = get_source_dir()
         self.info_list = []
-        self.data_list = []
+        self.records_by_file = []
         self.filelist = []
         for file_path in filelist:
             self.add_file(file_path)

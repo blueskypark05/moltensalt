@@ -2,6 +2,7 @@
 /dist/
 /program.exe
 /moltensalt.exe
+/_isolated_work/
 
 __pycache__/
 *.pyc

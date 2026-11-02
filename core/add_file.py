@@ -19,8 +19,7 @@ def AddFile(file_path, config):
                     composition[1].append(composition_dict.get(material,0))
                 for thermal_dict in composition_dict["thermal_properties"]:
                     info_list.append(thermal_dict["property"])
-                    data_value = [thermal_dict["property"], thermal_dict["value"], thermal_dict["unit"], thermal_dict["temperature_range"], thermal_dict.get("weight", 100)]
-                    data_export.append([name, composition, data_value])
+                    data_export.append([[thermal_dict["property"], name, composition],{"source": data["source"], "correlation": thermal_dict["value"], "unit": thermal_dict["unit"], "temperature_range": thermal_dict["temperature_range"], "weight": thermal_dict.get("weight", 100)}])
             info_str.append(name + " - " + ", ".join(info_list))
         data_info.append(", ".join(info_str))
 
