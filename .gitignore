@@ -4,6 +4,9 @@
 /moltensalt.exe
 /_isolated_work/
 
+# Local example source files
+/source/example_*.json
+
 __pycache__/
 *.pyc
 *.zip
