@@ -1,4 +1,6 @@
 from core.unit_conversion import convert_units, temperature_converter
+from core.phase_geometry import composition_to_xy, convex_hull, is_inside_hull
+from itertools import combinations
 import numpy as np
 import numexpr as ne
 
@@ -54,6 +56,29 @@ def calculate_correlation(property_name, name, composition, correlation, config,
     return out_temp, value, label
 
 
+def approx_correlation(property, data, config):
+    correlation_model = config["correlation_model"][property]
+    model_type = correlation_model["model"]
+    degree = correlation_model["degree"]
+
+    valid = np.isfinite(data[0]) & np.isfinite(data[1])
+    if np.count_nonzero(valid) < degree + 1:
+        raise ValueError("No valid data points for correlation fitting.")
+    if model_type == "polynomial":
+        coeffs = np.polyfit(data[0][valid], data[1][valid], degree)
+        return coeffs
+    elif model_type == "arrhenius":
+        pos = valid & (data[0] > 0) & (data[1] > 0)
+        if np.count_nonzero(pos) < degree + 1:
+            raise ValueError("Not enough valid data points for Arrhenius fitting.")
+        inverse = 1 / data[0][pos]
+        log_values = np.log(data[1][pos])
+        coeffs = np.polyfit(inverse, log_values, degree)
+        return coeffs
+    else:
+        raise ValueError(f"Unsupported correlation model: {model_type}")
+
+
 def calculate_raw_data(data, min_temp, max_temp, config, step=0.01):
     export_data = []
     for property_name in data.keys():
@@ -80,14 +105,15 @@ def calculate_raw_data(data, min_temp, max_temp, config, step=0.01):
 
     return export_data
 
-
-def calculate_composition_data(data, min_temp, max_temp, config, step=0.01):
-    export_data = []
+def calculate_composition_series(data, config, step):
+    series = {}
     for property_name in data.keys():
+        property_series = series.setdefault(property_name, {})
         for name in data[property_name].keys():
+            material_series = property_series.setdefault(name, {})
             for composition in data[property_name][name].keys():
                 correlation_list = data[property_name][name][composition]
-                x = []
+                source_curves = []
                 y = []
                 index = []
 
@@ -101,14 +127,10 @@ def calculate_composition_data(data, min_temp, max_temp, config, step=0.01):
 
                     out_temp, value, label = result
                     index.append(label)
-                    x.append([out_temp, value, label])
+                    source_curves.append([out_temp, value, label])
                     y.append([out_temp, value, correlation["weight"]])
 
-                if len(y) == 0:
-                    continue
-                if len(y) == 1:
-                    x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp]])
-                    export_data.append(x)
+                if not y:
                     continue
 
                 all_temp = np.arange(min(item[0][0] for item in y), max(item[0][-1] for item in y) + step / 2, step)
@@ -122,40 +144,199 @@ def calculate_composition_data(data, min_temp, max_temp, config, step=0.01):
                     weight_sum[valid] += item[2]
                 weighted_average = np.full_like(all_temp, np.nan, dtype=float)
                 np.divide(weighted_sum, weight_sum, out=weighted_average, where=weight_sum > 0)
-                x.append([all_temp, weighted_average, rf"weighted average"])
+                material_series[composition] = {
+                    "source_curves": source_curves,
+                    "temperature": all_temp,
+                    "weighted_average": weighted_average,
+                    "indices": index,
+                }
 
-                coeffs = approx_correlation(property_name, (all_temp, weighted_average), config)
+    return series
+
+
+def fit_composition_correlations(series, config):
+    correlations = {}
+
+    for property_name, materials in series.items():
+        property_correlations = correlations.setdefault(property_name, {})
+        for name, compositions in materials.items():
+            material_correlations = property_correlations.setdefault(name, {})
+            for composition, values in compositions.items():
+                coeffs = approx_correlation(
+                    property_name,
+                    (values["temperature"], values["weighted_average"]),
+                    config,
+                )
+                material_correlations[composition] = coeffs.tolist()
+
+    return correlations
+
+
+def calculate_composition_correlations(data, config, step=0.01):
+    series = calculate_composition_series(data, config, step)
+    return fit_composition_correlations(series, config)
+
+
+def calculate_correlation_values(data, correlations, config, step=0.01):
+    series = calculate_composition_series(data, config, step)
+    property_values = {}
+
+    for property_name, materials in correlations.items():
+        property_values[property_name] = {}
+        for name, compositions in materials.items():
+            property_values[property_name][name] = {}
+            for composition, coeffs in compositions.items():
+                temperature = series[property_name][name][composition]["temperature"]
                 if config["correlation_model"][property_name]["model"] == "arrhenius":
-                    inverse_temp = 1 / all_temp
-                    correlation_value = np.exp(np.polyval(coeffs, inverse_temp))
+                    values = np.exp(np.polyval(coeffs, 1 / temperature))
+                else:
+                    values = np.polyval(coeffs, temperature)
+                property_values[property_name][name][composition] = [temperature, values]
+
+    return property_values
+
+
+def calculate_composition_data(data, min_temp, max_temp, config, step=0.01):
+    export_data = []
+    series = calculate_composition_series(data, config, step)
+    correlations = fit_composition_correlations(series, config)
+
+    for property_name, materials in series.items():
+        for name, compositions in materials.items():
+            for composition, values in compositions.items():
+                x = values["source_curves"].copy()
+                all_temp = values["temperature"]
+                weighted_average = values["weighted_average"]
+                index = values["indices"]
+
+                if len(x) == 1:
+                    x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp]])
+                    export_data.append(x)
+                    continue
+
+                x.append([all_temp, weighted_average, rf"weighted average"])
+                coeffs = correlations[property_name][name][composition]
+                if config["correlation_model"][property_name]["model"] == "arrhenius":
+                    correlation_value = np.exp(np.polyval(coeffs, 1 / all_temp))
                 else:
                     correlation_value = np.polyval(coeffs, all_temp)
                 x.append([all_temp, correlation_value, rf"fitted correlation"])
                 std = np.sqrt(np.nanmean((weighted_average - correlation_value) ** 2))
-                x.append([all_temp, correlation_value + 2*std, correlation_value - 2*std])
-                x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp], str(', '.join(index))])                
+                x.append([all_temp, correlation_value + 2 * std, correlation_value - 2 * std])
+                x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp], str(', '.join(index))])
                 export_data.append(x)
 
     return export_data
 
-def approx_correlation(property, data, config):
-    correlation_model = config["correlation_model"][property]
-    model_type = correlation_model["model"]
-    degree = correlation_model["degree"]
+def calculation_new_composition_correlation(data, config, new_composition, step=0.01):
+    property_name, name, composition = new_composition
+    composition_list = list(data[property_name][name].keys())
 
-    valid = np.isfinite(data[0]) & np.isfinite(data[1])
-    if np.count_nonzero(valid) < degree + 1:
-        raise ValueError("No valid data points for correlation fitting.")
-    if model_type == "polynomial":
-        coeffs = np.polyfit(data[0][valid], data[1][valid], degree)
-        return coeffs
-    elif model_type == "arrhenius":
-        pos = valid & (data[0] > 0) & (data[1] > 0)
-        if np.count_nonzero(pos) < degree + 1:
-            raise ValueError("Not enough valid data points for Arrhenius fitting.")
-        inverse = 1 / data[0][pos]
-        log_values = np.log(data[1][pos])
-        coeffs = np.polyfit(inverse, log_values, degree)
-        return coeffs
-    else:
-        raise ValueError(f"Unsupported correlation model: {model_type}")
+    composition_num = len(composition_list[0])
+    
+    if len(composition_list) < composition_num:
+        raise ValueError("At least two compositions are required for interpolation.")
+    
+    composition_list.sort(key=lambda x: x[0])
+
+    if composition_num == 2:
+        if composition[0] < composition_list[0][0] or composition[0] > composition_list[-1][0]:
+            raise ValueError("The new composition is out of the range of existing compositions.")
+
+        for i in range(len(composition_list) - 1):
+            if composition_list[i][0] <= composition[0] <= composition_list[i + 1][0]:
+                neighbor_compositions = [composition_list[i], composition_list[i + 1]]
+                break
+    elif composition_num == 3:
+        target_point = composition_to_xy(composition)
+        selected_triangle = None
+        smallest_max_distance = None
+
+        for triangle in combinations(composition_list, 3):
+            triangle_points = [composition_to_xy(item) for item in triangle]
+            triangle_hull = convex_hull(triangle_points)
+            if len(triangle_hull) != 3 or not is_inside_hull(target_point, triangle_hull):
+                continue
+
+            max_distance = max(np.linalg.norm(np.subtract(composition, item)) for item in triangle)
+            if smallest_max_distance is None or max_distance < smallest_max_distance:
+                selected_triangle = triangle
+                smallest_max_distance = max_distance
+
+        if selected_triangle is None:
+            raise ValueError("The new composition is outside the range of existing compositions.")
+
+        neighbor_compositions = list(selected_triangle)
+
+    selected_data = {property_name: {name: {comp: data[property_name][name][comp] for comp in neighbor_compositions}}}
+    correlations = calculate_composition_correlations(selected_data, config, step)
+    property_values = calculate_correlation_values(selected_data, correlations, config, step)
+
+    if composition_num == 2:
+        first_composition, second_composition = neighbor_compositions
+        first_temp, first_values = property_values[property_name][name][first_composition]
+        second_temp, second_values = property_values[property_name][name][second_composition]
+
+        min_temp = max(first_temp[0], second_temp[0])
+        max_temp = min(first_temp[-1], second_temp[-1])
+        if min_temp >= max_temp:
+            raise ValueError("The neighboring compositions have no common temperature range.")
+
+        all_temp = np.arange(min_temp, max_temp + step / 2, step)
+        first_values = np.interp(all_temp, first_temp, first_values)
+        second_values = np.interp(all_temp, second_temp, second_values)
+
+        first_fraction = (second_composition[0] - composition[0]) / (second_composition[0] - first_composition[0])
+        interpolated_values = first_fraction * first_values + (1 - first_fraction) * second_values
+        values = [first_values, second_values]
+    elif composition_num == 3:
+        first_composition, second_composition, third_composition = neighbor_compositions
+        first_temp, first_values = property_values[property_name][name][first_composition]
+        second_temp, second_values = property_values[property_name][name][second_composition]
+        third_temp, third_values = property_values[property_name][name][third_composition]
+
+        min_temp = max(first_temp[0], second_temp[0], third_temp[0])
+        max_temp = min(first_temp[-1], second_temp[-1], third_temp[-1])
+        if min_temp >= max_temp:
+            raise ValueError("The neighboring compositions have no common temperature range.")
+
+        all_temp = np.arange(min_temp, max_temp + step / 2, step)
+        first_values = np.interp(all_temp, first_temp, first_values)
+        second_values = np.interp(all_temp, second_temp, second_values)
+        third_values = np.interp(all_temp, third_temp, third_values)
+
+        first_point = composition_to_xy(first_composition)
+        second_point = composition_to_xy(second_composition)
+        third_point = composition_to_xy(third_composition)
+        target_point = composition_to_xy(composition)
+        denominator = (
+            (second_point[1] - third_point[1]) * (first_point[0] - third_point[0])
+            + (third_point[0] - second_point[0]) * (first_point[1] - third_point[1]))
+        if np.isclose(denominator, 0):
+            raise ValueError("The selected compositions do not form a valid interpolation triangle.")
+
+        first_fraction = (
+            (second_point[1] - third_point[1]) * (target_point[0] - third_point[0])
+            + (third_point[0] - second_point[0]) * (target_point[1] - third_point[1])
+        ) / denominator
+        second_fraction = (
+            (third_point[1] - first_point[1]) * (target_point[0] - third_point[0])
+            + (first_point[0] - third_point[0]) * (target_point[1] - third_point[1])
+        ) / denominator
+        third_fraction = 1 - first_fraction - second_fraction
+        interpolated_values = (
+            first_fraction * first_values
+            + second_fraction * second_values
+            + third_fraction * third_values)
+        values = [first_values, second_values, third_values]
+    return all_temp, interpolated_values, values, neighbor_compositions
+
+def calculate_new_composition_data(data, min_temp, max_temp, config, new_composition, step=0.01):
+    all_temp, interpolated_values, neighbor_values, neighbor_compositions = calculation_new_composition_correlation(data, config, new_composition, step)
+    property_name, name, composition = new_composition
+    x = []
+    for i in range(len(neighbor_values)):
+        x.append([all_temp, neighbor_values[i], rf"{name}{neighbor_compositions[i]}"])
+    x.append([all_temp, interpolated_values, rf"{name}{composition}"])
+    x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp], str(', '.join([str(comp) for comp in neighbor_compositions]))])
+    return x

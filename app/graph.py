@@ -78,6 +78,13 @@ def create_graph_canvases(data, graph_type):
             color = line[0].get_color()
             i+=1
             ax.fill_between(item[i][0], item[i][1], item[i][2], color=color, alpha=0.2)
+
+        elif graph_type == 'phase_diagram':
+            for i in range(len(item)-2):
+                ax.plot(item[i][0], item[i][1], label=rf"{item[i][2]}")
+            i+=1
+            ax.fill_between(item[i][0], item[i][1], item[i][2], color='gray', alpha=0.2)
+        
         else:
             for i in range(len(item)-1):
                 ax.plot(item[i][0], item[i][1], label=rf"{item[i][2]}")
