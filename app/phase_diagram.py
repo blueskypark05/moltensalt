@@ -12,6 +12,7 @@ class PhaseDiagramWindow(QDialog):
         self.data = data
         self.config = config
         self.composition = composition
+        self.composition_number = []
         self.initUI()
 
     def initUI(self):
@@ -25,9 +26,6 @@ class PhaseDiagramWindow(QDialog):
         layout.addStretch()
 
         self.setLayout(layout)
-
-    def get_composition_data(self):
-        return self.composition
 
     def select_materials(self):
         layout = QHBoxLayout()
@@ -96,9 +94,13 @@ class PhaseDiagramWindow(QDialog):
         try:
             self.composition_inputs = []
             self.composition_number = []
-            for index, item in enumerate(self.config["materials"][self.select_material.currentText()]):
+            material_name = self.select_material.currentText()
+            property_name = self.select_property.currentText()
+            saved_composition = self.composition.get(property_name, {}).get(material_name)
+            initial_value = "" if saved_composition is None else str(saved_composition[index])
+            for index, item in enumerate(self.config["materials"][material_name]):
                 self.composition_layout.addWidget(QLabel(f"{item}: "))
-                line_edit = QLineEdit()
+                line_edit = QLineEdit(initial_value)
                 line_edit.editingFinished.connect(lambda i=index: self.on_composition_changed(i))
                 self.composition_layout.addWidget(line_edit)
                 self.composition_number.append(line_edit)
@@ -246,4 +248,12 @@ class PhaseDiagramWindow(QDialog):
             or not math.isclose(sum(composition), 1, abs_tol=1e-9)
         ):
             return None
+        property_name = self.select_property.currentText()
+        material_name = self.select_material.currentText()
+        self.composition[property_name] = self.composition.get(property_name, {})
+        self.composition[property_name][material_name] = tuple(composition[i] for i, item in enumerate(self.config["materials"][material_name]))
         return composition
+
+    def get_composition_data(self):
+        self.get_user_composition(len(self.composition_number))
+        return {"composition": self.composition, "property": self.select_property.currentText(), "material": self.select_material.currentText()}

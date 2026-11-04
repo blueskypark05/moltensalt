@@ -4,7 +4,7 @@ from app.file_widget import FileWidget
 from core.make_tree import make_tree
 from app.dialogs import critical
 from app.select_widget import SelectWindow
-from core.data_calculation import calculate_raw_data, calculate_composition_data
+from core.data_calculation import calculate_raw_data, calculate_composition_data, calculate_new_composition_data
 from app.graph import create_graph_canvases
 from app.phase_diagram import PhaseDiagramWindow
 
@@ -147,6 +147,14 @@ class MainWidget(QWidget):
                 critical("Data Processing Error", str(e), self)
                 return
             self.display_graph_canvases(graph_canvases)
+        elif self.select_combobox.currentText() == "new composition":
+            try:
+                graph_data = calculate_new_composition_data(self.data, min_temp, max_temp, self.config, (self.property, self.material, (self.composition[self.property][self.material])))
+                graph_canvases = create_graph_canvases(graph_data, "new composition")
+            except ValueError as e:
+                critical("Data Processing Error", str(e), self)
+                return
+            self.display_graph_canvases(graph_canvases)
 
     def display_graph_canvases(self, graph_canvases):
         self.clear_graphs()
@@ -184,7 +192,10 @@ class MainWidget(QWidget):
     def phase_diagram(self):
         phase_diagram = PhaseDiagramWindow(self.data, self.config, self.composition)
         if phase_diagram.exec() == QDialog.DialogCode.Accepted:
-            self.composition = phase_diagram.get_composition_data()
+            A = phase_diagram.get_composition_data()
+            self.composition = A.get("composition", {})
+            self.property = A.get("property", "")
+            self.material = A.get("material", "")
 
     def on_select_changed(self, index):
         if self.select_combobox.currentText() == "new composition":

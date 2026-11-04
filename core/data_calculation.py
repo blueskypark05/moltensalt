@@ -229,7 +229,11 @@ def calculate_composition_data(data, min_temp, max_temp, config, step=0.01):
     return export_data
 
 def calculation_new_composition_correlation(data, config, new_composition, step=0.01):
-    property_name, name, composition = new_composition
+    try:
+        property_name, name, composition = new_composition
+    except ValueError as e:
+        raise ValueError(f"Error in parsing new composition: {e}")
+
     composition_list = list(data[property_name][name].keys())
 
     composition_num = len(composition_list[0])
@@ -332,11 +336,14 @@ def calculation_new_composition_correlation(data, config, new_composition, step=
     return all_temp, interpolated_values, values, neighbor_compositions
 
 def calculate_new_composition_data(data, min_temp, max_temp, config, new_composition, step=0.01):
-    all_temp, interpolated_values, neighbor_values, neighbor_compositions = calculation_new_composition_correlation(data, config, new_composition, step)
+    try:
+        all_temp, interpolated_values, neighbor_values, neighbor_compositions = calculation_new_composition_correlation(data, config, new_composition, step)
+    except ValueError as e:
+        raise ValueError(f"Error in calculating new composition data: {e}")
     property_name, name, composition = new_composition
     x = []
     for i in range(len(neighbor_values)):
         x.append([all_temp, neighbor_values[i], rf"{name}{neighbor_compositions[i]}"])
     x.append([all_temp, interpolated_values, rf"{name}{composition}"])
     x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp], str(', '.join([str(comp) for comp in neighbor_compositions]))])
-    return x
+    return [x]
