@@ -234,12 +234,18 @@ def calculation_new_composition_correlation(data, config, new_composition, step=
     except ValueError as e:
         raise ValueError(f"Error in parsing new composition: {e}")
 
-    composition_list = list(data[property_name][name].keys())
+    composition_list = [
+        composition
+        for composition, correlations in data[property_name][name].items()
+        if any(correlation["selected"] for correlation in correlations)
+    ]
+    if not composition_list:
+        raise ValueError("No selected correlations are available for the new composition calculation.")
 
     composition_num = len(composition_list[0])
     
     if len(composition_list) < composition_num:
-        raise ValueError("At least two compositions are required for interpolation.")
+        raise ValueError(f"At least {composition_num} compositions are required for interpolation.")
     
     composition_list.sort(key=lambda x: x[0])
 
@@ -271,6 +277,8 @@ def calculation_new_composition_correlation(data, config, new_composition, step=
             raise ValueError("The new composition is outside the range of existing compositions.")
 
         neighbor_compositions = list(selected_triangle)
+    else:
+        raise ValueError("New composition interpolation is available only for binary and ternary salts.")
 
     selected_data = {property_name: {name: {comp: data[property_name][name][comp] for comp in neighbor_compositions}}}
     correlations = calculate_composition_correlations(selected_data, config, step)

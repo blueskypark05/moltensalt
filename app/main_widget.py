@@ -20,6 +20,8 @@ class MainWidget(QWidget):
         self.records_by_file = []
         self.data = {}
         self.composition = {}
+        self.property = ""
+        self.material = ""
         return
 
 
@@ -148,10 +150,13 @@ class MainWidget(QWidget):
                 return
             self.display_graph_canvases(graph_canvases)
         elif self.select_combobox.currentText() == "new composition":
+            if not self.property or not self.material or self.material not in self.composition.get(self.property, {}):
+                critical("Input Error", "Please select and save a new composition in the phase diagram first.", self)
+                return
             try:
                 graph_data = calculate_new_composition_data(self.data, min_temp, max_temp, self.config, (self.property, self.material, (self.composition[self.property][self.material])))
                 graph_canvases = create_graph_canvases(graph_data, "new composition")
-            except ValueError as e:
+            except (ValueError, KeyError) as e:
                 critical("Data Processing Error", str(e), self)
                 return
             self.display_graph_canvases(graph_canvases)

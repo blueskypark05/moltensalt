@@ -97,8 +97,8 @@ class PhaseDiagramWindow(QDialog):
             material_name = self.select_material.currentText()
             property_name = self.select_property.currentText()
             saved_composition = self.composition.get(property_name, {}).get(material_name)
-            initial_value = "" if saved_composition is None else str(saved_composition[index])
             for index, item in enumerate(self.config["materials"][material_name]):
+                initial_value = "" if saved_composition is None else str(saved_composition[index])
                 self.composition_layout.addWidget(QLabel(f"{item}: "))
                 line_edit = QLineEdit(initial_value)
                 line_edit.editingFinished.connect(lambda i=index: self.on_composition_changed(i))
