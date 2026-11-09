@@ -2,7 +2,8 @@ from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QPushButton, QLis
 from pathlib import Path
 from core.config import get_source_dir
 from core.add_file import AddFile
-from app.dialogs import critical
+from core.data_audit import audit
+from app.dialogs import critical, warning
 import webbrowser
 from os.path import normcase
 
@@ -151,6 +152,30 @@ class FileWidget(QDialog):
                 webbrowser.open(url)
 
     def save_file(self):
+        try:
+            rows = audit(file_paths=self.filelist)
+        except Exception as e:
+            critical("Data Audit Error", str(e))
+            return
+        rejected = {}
+        for row in rows:
+            if row["status"] not in {"수정 필요", "제외 후보"}:
+                continue
+            path_key = normcase(row["_path"])
+            if "_record_index" not in row:
+                rejected[path_key] = None
+            else:
+                rejected.setdefault(path_key, set())
+                if rejected[path_key] is not None:
+                    rejected[path_key].add(row["_record_index"])
+        for index, file_path in enumerate(self.filelist):
+            indexes = rejected.get(normcase(str(Path(file_path).resolve())), set())
+            self.records_by_file[index] = [
+                record for record_index, record in enumerate(self.records_by_file[index])
+                if indexes is not None and record_index not in indexes
+            ]
+        if rejected:
+            warning("Data Audit", "See source/review/review.csv.")
         self.export_data = self.records_by_file
         self.accept()
 

@@ -62,6 +62,20 @@ def create_graph_canvases(data, graph_type):
         ax.set_title(rf"{item[-1][1]}")
         ax.grid(True, which='both', linestyle='--', linewidth=0.5)
         ax.set_xlim(item[-1][2][0], item[-1][2][1])
+        metadata = item[-1][-1] if isinstance(item[-1][-1], dict) else {}
+        support = metadata.get("source_support_by_composition", [metadata])
+        tooltip = []
+        for entry in support:
+            if "calculation_temperature_range_K" not in entry:
+                continue
+            if "composition" in entry:
+                tooltip.append(f"Composition: {entry['composition']}")
+            lo, hi = entry["calculation_temperature_range_K"]
+            tooltip.append(f"Representative calculation range: {lo:g}–{hi:g} K")
+            ranges = "; ".join(f"{lo:g}–{hi:g} K" for lo, hi in entry["source_temperature_ranges_K"])
+            tooltip.append(f"Source-supported ranges: {ranges}")
+        if tooltip:
+            canvas.setToolTip("\n".join(tooltip))
         if graph_type == 'composition' and len(item) > 2:
             color = None
             for i in range(len(item)-5):
@@ -82,8 +96,7 @@ def create_graph_canvases(data, graph_type):
         elif graph_type == 'new composition':
             for i in range(len(item)-2):
                 ax.plot(item[i][0], item[i][1],linestyle='--', label=rf"original {item[i][2]}")
-            i+=1
-            ax.plot(item[i][0], item[i][1], color='black', label=rf"new {item[i][2]}")
+            ax.plot(item[-2][0], item[-2][1], color='black', label=rf"new {item[-2][2]}")
         
         else:
             for i in range(len(item)-1):

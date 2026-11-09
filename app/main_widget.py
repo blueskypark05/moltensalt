@@ -1,4 +1,7 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QScrollArea, QLabel, QLineEdit, QComboBox, QDialog
+import json
+from collections import Counter
+
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QScrollArea, QLabel, QLineEdit, QComboBox, QDialog, QFileDialog
 from PyQt6.QtCore import Qt
 from app.file_widget import FileWidget
 from core.make_tree import make_tree
@@ -7,6 +10,7 @@ from app.select_widget import SelectWindow
 from core.data_calculation import calculate_raw_data, calculate_composition_data, calculate_new_composition_data
 from app.graph import create_graph_canvases
 from app.phase_diagram import PhaseDiagramWindow
+from core.add_file import AddFile
 
 class MainWidget(QWidget):
     def __init__(self, config):
@@ -43,6 +47,14 @@ class MainWidget(QWidget):
         btn2 = QPushButton('select', self)
         btn2.clicked.connect(self.select_item)
         layout.addWidget(btn2)
+
+        save_state_btn = QPushButton('save state', self)
+        save_state_btn.clicked.connect(self.save_state)
+        layout.addWidget(save_state_btn)
+
+        load_state_btn = QPushButton('load state', self)
+        load_state_btn.clicked.connect(self.load_state)
+        layout.addWidget(load_state_btn)
 
         layout.addStretch()
 
@@ -122,6 +134,110 @@ class MainWidget(QWidget):
         select_dialog = SelectWindow(self.data)
         if select_dialog.exec() == QDialog.DialogCode.Accepted:
             self.data = select_dialog.get_data()
+
+    def state_records(self, data):
+        records = []
+        for property_name, materials in data.items():
+            for material, compositions in materials.items():
+                for composition, correlations in compositions.items():
+                    for correlation in correlations:
+                        records.append({
+                            "property": property_name,
+                            "material": material,
+                            "composition": list(composition),
+                            "correlation": correlation.get("correlation"),
+                            "unit": correlation.get("unit"),
+                            "temperature_range": correlation.get("temperature_range"),
+                            "weight": correlation.get("weight"),
+                            "selected": correlation.get("selected", False),
+                        })
+        return records
+
+    def state_record_key(self, record):
+        return json.dumps(record | {"selected": False}, ensure_ascii=False, sort_keys=True)
+
+    def correlations(self, data):
+        for property_data in data.values():
+            for material_data in property_data.values():
+                for correlation_list in material_data.values():
+                    yield from correlation_list
+
+    def save_state(self):
+        file_path, _ = QFileDialog.getSaveFileName(self, "Save State", "", "JSON Files (*.json)")
+        if not file_path:
+            return
+        if not file_path.lower().endswith(".json"):
+            file_path += ".json"
+        state = {
+            "files": self.filelist,
+            "records_by_file": self.records_by_file,
+            "records": self.state_records(self.data),
+            "temperature_range": [self.mintemperature_input.text(), self.maxtemperature_input.text()],
+            "mode": self.select_combobox.currentText(),
+            "composition": self.composition,
+            "property": self.property,
+            "material": self.material,
+        }
+        try:
+            with open(file_path, "w", encoding="utf-8") as f:
+                json.dump(state, f, ensure_ascii=False, indent=2)
+        except OSError as e:
+            critical("Save State Error", str(e), self)
+
+    def load_state(self):
+        file_path, _ = QFileDialog.getOpenFileName(self, "Load State", "", "JSON Files (*.json)")
+        if not file_path:
+            return
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                state = json.load(f)
+            files = state["files"]
+            saved_records_by_file = state["records_by_file"]
+            records = state["records"]
+            if not isinstance(files, list) or not isinstance(saved_records_by_file, list) or not isinstance(records, list):
+                raise ValueError("Invalid state file.")
+            if len(files) != len(saved_records_by_file) or any(not isinstance(path, str) for path in files):
+                raise ValueError("Invalid source file list.")
+            source_records_by_file = [AddFile(path, self.config)[1] for path in files]
+            source_data = make_tree(source_records_by_file, self.config, files)
+            data = make_tree(saved_records_by_file, self.config, files)
+            current_records = self.state_records(data)
+            saved_keys = [self.state_record_key(record) for record in records]
+            source_keys = [self.state_record_key(record) for record in self.state_records(source_data)]
+            if Counter(saved_keys) - Counter(source_keys):
+                raise ValueError("A saved correlation is missing or has changed in the source files.")
+            current_keys = [self.state_record_key(record) for record in current_records]
+            if Counter(saved_keys) != Counter(current_keys):
+                raise ValueError("Invalid state file.")
+            selected = {}
+            for record in records:
+                selected.setdefault(self.state_record_key(record), []).append(record.get("selected", False))
+            for record, correlation in zip(current_records, self.correlations(data)):
+                correlation["selected"] = selected[self.state_record_key(record)].pop(0)
+
+            mode = state.get("mode", "raw data")
+            if self.select_combobox.findText(mode) < 0:
+                raise ValueError("The saved calculation mode is not available.")
+            composition = state.get("composition", {})
+            property_name = state.get("property", "")
+            material = state.get("material", "")
+            if property_name and (property_name not in data or material not in data[property_name]):
+                raise ValueError("The saved property or salt system is not available.")
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
+            critical("Load State Error", str(e), self)
+            return
+
+        self.filelist = files
+        self.records_by_file = saved_records_by_file
+        self.data = data
+        self.composition = composition
+        self.property = property_name
+        self.material = material
+        temperature_range = state.get("temperature_range", ["", ""])
+        if isinstance(temperature_range, list) and len(temperature_range) == 2:
+            self.mintemperature_input.setText(str(temperature_range[0]))
+            self.maxtemperature_input.setText(str(temperature_range[1]))
+        self.select_combobox.setCurrentText(mode)
 
     def run_action(self):
         try:

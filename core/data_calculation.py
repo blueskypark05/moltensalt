@@ -1,6 +1,8 @@
 from core.unit_conversion import convert_units, temperature_converter
 from core.phase_geometry import composition_to_xy, convex_hull, is_inside_hull
 from itertools import combinations
+import math
+from numbers import Real
 import numpy as np
 import numexpr as ne
 
@@ -47,6 +49,12 @@ def calculate_correlation(property_name, name, composition, correlation, config,
             value = np.full(out_temp.shape, value.item(), dtype=float)
         elif value.shape != out_temp.shape:
             raise ValueError("Temperature and result lengths do not match.")
+        invalid = np.flatnonzero(~np.isfinite(value) | (value <= 0))
+        if invalid.size:
+            point = invalid[0]
+            raise ValueError(
+                f"Invalid value at {correlation_index}: T={out_temp[point]:g} K, value={value[point]:g}"
+            )
     except Exception as e:
         raise ValueError(f"Error converting units at {correlation_index}: {e}")
     if type == 'raw':
@@ -54,6 +62,45 @@ def calculate_correlation(property_name, name, composition, correlation, config,
     elif type == 'correlation_raw':
         label = rf"{correlation_index}"
     return out_temp, value, label
+
+
+def _validate_fitted_correlation(coeffs, model_type, temperature_bounds):
+    coeffs = np.asarray(coeffs, dtype=float)
+    if coeffs.ndim != 1 or not coeffs.size or not np.all(np.isfinite(coeffs)):
+        raise ValueError("Fitted correlation coefficients must be finite.")
+    lo, hi = temperature_bounds
+    if not np.isfinite(lo) or not np.isfinite(hi) or lo > hi:
+        raise ValueError("Invalid fitted correlation temperature range.")
+    if model_type == "arrhenius":
+        if lo <= 0:
+            raise ValueError("Arrhenius fitting requires positive temperatures in kelvin.")
+        xlo, xhi = 1 / hi, 1 / lo
+    elif model_type == "polynomial":
+        xlo, xhi = lo, hi
+    else:
+        raise ValueError(f"Unsupported correlation model: {model_type}")
+
+    center, scale = xlo / 2 + xhi / 2, (xhi - xlo) / 2
+    points = [xlo, xhi]
+    if scale > 0:
+        polynomial = np.polynomial.Polynomial(coeffs[::-1])
+        scaled = polynomial(np.polynomial.Polynomial([center, scale]))
+        for root in scaled.deriv().roots():
+            if abs(root.imag) <= 1e-9 and -1 < root.real < 1:
+                points.append(center + scale * float(root.real))
+
+    with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+        values = np.polyval(coeffs, points)
+        if model_type == "arrhenius":
+            values = np.exp(values)
+    invalid = np.flatnonzero(~np.isfinite(values) | (values <= 0))
+    if invalid.size:
+        index = invalid[0]
+        temperature = 1 / points[index] if model_type == "arrhenius" else points[index]
+        raise ValueError(
+            f"Invalid fitted correlation: T={temperature:g} K, value={values[index]:g}; "
+            "the representative must be finite and positive over its full temperature range."
+        )
 
 
 def approx_correlation(property, data, config):
@@ -66,7 +113,6 @@ def approx_correlation(property, data, config):
         raise ValueError("No valid data points for correlation fitting.")
     if model_type == "polynomial":
         coeffs = np.polyfit(data[0][valid], data[1][valid], degree)
-        return coeffs
     elif model_type == "arrhenius":
         pos = valid & (data[0] > 0) & (data[1] > 0)
         if np.count_nonzero(pos) < degree + 1:
@@ -74,9 +120,10 @@ def approx_correlation(property, data, config):
         inverse = 1 / data[0][pos]
         log_values = np.log(data[1][pos])
         coeffs = np.polyfit(inverse, log_values, degree)
-        return coeffs
     else:
         raise ValueError(f"Unsupported correlation model: {model_type}")
+    _validate_fitted_correlation(coeffs, model_type, (np.min(data[0]), np.max(data[0])))
+    return coeffs
 
 
 def calculate_raw_data(data, min_temp, max_temp, config, step=0.01):
@@ -105,6 +152,24 @@ def calculate_raw_data(data, min_temp, max_temp, config, step=0.01):
 
     return export_data
 
+def _merge_temperature_ranges(ranges):
+    merged = []
+    for lo, hi in sorted(ranges):
+        if merged and lo <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([float(lo), float(hi)])
+    return merged
+
+
+def _temperature_metadata(values):
+    temperature = values["temperature"]
+    return {
+        "calculation_temperature_range_K": [float(temperature[0]), float(temperature[-1])],
+        "source_temperature_ranges_K": values["source_temperature_ranges_K"],
+    }
+
+
 def calculate_composition_series(data, config, step):
     series = {}
     for property_name in data.keys():
@@ -116,6 +181,7 @@ def calculate_composition_series(data, config, step):
                 source_curves = []
                 y = []
                 index = []
+                source_ranges = []
 
                 for correlation in correlation_list:
                     if not correlation["selected"]:
@@ -126,9 +192,18 @@ def calculate_composition_series(data, config, step):
                         continue
 
                     out_temp, value, label = result
+                    weight = correlation.get("weight")
+                    if isinstance(weight, bool) or not isinstance(weight, Real) or not np.isfinite(weight) or weight < 0:
+                        raise ValueError(f"Invalid weight at {correlation['index']}: {weight!r}")
                     index.append(label)
                     source_curves.append([out_temp, value, label])
-                    y.append([out_temp, value, correlation["weight"]])
+                    y.append([out_temp, value, weight])
+                    if weight > 0:
+                        bounds, unit = correlation["temperature_range"].split()
+                        source_ranges.append([
+                            temperature_converter(float(bound), unit, config)
+                            for bound in bounds.split("-")
+                        ])
 
                 if not y:
                     continue
@@ -149,6 +224,7 @@ def calculate_composition_series(data, config, step):
                     "temperature": all_temp,
                     "weighted_average": weighted_average,
                     "indices": index,
+                    "source_temperature_ranges_K": _merge_temperature_ranges(source_ranges),
                 }
 
     return series
@@ -162,11 +238,19 @@ def fit_composition_correlations(series, config):
         for name, compositions in materials.items():
             material_correlations = property_correlations.setdefault(name, {})
             for composition, values in compositions.items():
-                coeffs = approx_correlation(
-                    property_name,
-                    (values["temperature"], values["weighted_average"]),
-                    config,
-                )
+                if len(values["source_curves"]) == 1:
+                    if not np.any(np.isfinite(values["weighted_average"])):
+                        raise ValueError(f"No positive-weight source for {property_name} of {name}{composition}.")
+                    material_correlations[composition] = None
+                    continue
+                try:
+                    coeffs = approx_correlation(
+                        property_name,
+                        (values["temperature"], values["weighted_average"]),
+                        config,
+                    )
+                except ValueError as e:
+                    raise ValueError(f"Error fitting {property_name} for {name}{composition}: {e}") from e
                 material_correlations[composition] = coeffs.tolist()
 
     return correlations
@@ -186,7 +270,19 @@ def calculate_correlation_values(data, correlations, config, step=0.01):
         for name, compositions in materials.items():
             property_values[property_name][name] = {}
             for composition, coeffs in compositions.items():
+                source_curves = series[property_name][name][composition]["source_curves"]
+                if len(source_curves) == 1:
+                    temperature, values, _ = source_curves[0]
+                    if not np.any(np.isfinite(series[property_name][name][composition]["weighted_average"])):
+                        raise ValueError(f"No positive-weight source for {property_name} of {name}{composition}.")
+                    property_values[property_name][name][composition] = [temperature, values]
+                    continue
                 temperature = series[property_name][name][composition]["temperature"]
+                _validate_fitted_correlation(
+                    coeffs,
+                    config["correlation_model"][property_name]["model"],
+                    (temperature[0], temperature[-1]),
+                )
                 if config["correlation_model"][property_name]["model"] == "arrhenius":
                     values = np.exp(np.polyval(coeffs, 1 / temperature))
                 else:
@@ -210,7 +306,7 @@ def calculate_composition_data(data, min_temp, max_temp, config, step=0.01):
                 index = values["indices"]
 
                 if len(x) == 1:
-                    x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp]])
+                    x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp], str(', '.join(index)), _temperature_metadata(values)])
                     export_data.append(x)
                     continue
 
@@ -223,16 +319,41 @@ def calculate_composition_data(data, min_temp, max_temp, config, step=0.01):
                 x.append([all_temp, correlation_value, rf"fitted correlation"])
                 std = np.sqrt(np.nanmean((weighted_average - correlation_value) ** 2))
                 x.append([all_temp, correlation_value + 2 * std, correlation_value - 2 * std])
-                x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp], str(', '.join(index))])
+                x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp], str(', '.join(index)), _temperature_metadata(values)])
                 export_data.append(x)
 
     return export_data
+
+def _validate_composition(name, composition, config):
+    materials = config["materials"].get(name)
+    if materials is None:
+        raise ValueError(f"Unknown salt system: {name}")
+    try:
+        values = tuple(composition)
+    except TypeError as e:
+        raise ValueError("Composition must be a sequence.") from e
+    if len(values) != len(materials):
+        raise ValueError("Composition length does not match the salt-system definition.")
+    if any(isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value < 0 or value > 1 for value in values):
+        raise ValueError("Composition values must be finite real numbers between 0 and 1.")
+    if not math.isclose(math.fsum(values), 1, abs_tol=1e-9):
+        raise ValueError("Composition must sum to 1.")
+    return values
+
+
+def _validate_fractions(fractions):
+    if any(not math.isfinite(value) or value < 0 or value > 1 for value in fractions):
+        raise ValueError("Interpolation coefficients must be finite and between 0 and 1.")
+    if not math.isclose(math.fsum(fractions), 1, abs_tol=1e-9):
+        raise ValueError("Interpolation coefficients must sum to 1.")
+
 
 def calculation_new_composition_correlation(data, config, new_composition, step=0.01):
     try:
         property_name, name, composition = new_composition
     except ValueError as e:
         raise ValueError(f"Error in parsing new composition: {e}")
+    composition = _validate_composition(name, composition, config)
 
     composition_list = [
         composition
@@ -241,6 +362,13 @@ def calculation_new_composition_correlation(data, config, new_composition, step=
     ]
     if not composition_list:
         raise ValueError("No selected correlations are available for the new composition calculation.")
+
+    if composition in composition_list:
+        selected_data = {property_name: {name: {composition: data[property_name][name][composition]}}}
+        correlations = calculate_composition_correlations(selected_data, config, step)
+        property_values = calculate_correlation_values(selected_data, correlations, config, step)
+        temperature, values = property_values[property_name][name][composition]
+        return temperature, values, [values], [composition], (temperature[0], temperature[-1])
 
     composition_num = len(composition_list[0])
     
@@ -299,6 +427,7 @@ def calculation_new_composition_correlation(data, config, new_composition, step=
         second_values = np.interp(all_temp, second_temp, second_values)
 
         first_fraction = (second_composition[0] - composition[0]) / (second_composition[0] - first_composition[0])
+        _validate_fractions((first_fraction, 1 - first_fraction))
         interpolated_values = first_fraction * first_values + (1 - first_fraction) * second_values
         values = [first_values, second_values]
     elif composition_num == 3:
@@ -336,22 +465,40 @@ def calculation_new_composition_correlation(data, config, new_composition, step=
             + (first_point[0] - third_point[0]) * (target_point[1] - third_point[1])
         ) / denominator
         third_fraction = 1 - first_fraction - second_fraction
+        _validate_fractions((first_fraction, second_fraction, third_fraction))
         interpolated_values = (
             first_fraction * first_values
             + second_fraction * second_values
             + third_fraction * third_values)
         values = [first_values, second_values, third_values]
-    return all_temp, interpolated_values, values, neighbor_compositions
+    invalid = np.flatnonzero(~np.isfinite(interpolated_values) | (interpolated_values <= 0))
+    if invalid.size:
+        point = invalid[0]
+        raise ValueError(f"Invalid interpolated value: T={all_temp[point]:g} K, value={interpolated_values[point]:g}")
+    return all_temp, interpolated_values, values, neighbor_compositions, (min_temp, max_temp)
 
 def calculate_new_composition_data(data, min_temp, max_temp, config, new_composition, step=0.01):
     try:
-        all_temp, interpolated_values, neighbor_values, neighbor_compositions = calculation_new_composition_correlation(data, config, new_composition, step)
+        all_temp, interpolated_values, neighbor_values, neighbor_compositions, common_temperature_range = calculation_new_composition_correlation(data, config, new_composition, step)
     except ValueError as e:
         raise ValueError(f"Error in calculating new composition data: {e}")
     property_name, name, composition = new_composition
+    selected_data = {property_name: {name: {comp: data[property_name][name][comp] for comp in neighbor_compositions}}}
+    series = calculate_composition_series(selected_data, config, step)[property_name][name]
+    metadata = {
+        "neighbor_compositions": neighbor_compositions,
+        "common_temperature_range_K": common_temperature_range,
+        "calculation_temperature_range_K": list(map(float, common_temperature_range)),
+        "source_support_by_composition": [
+            {"composition": list(comp), **_temperature_metadata(series[comp])}
+            for comp in neighbor_compositions
+        ],
+    }
     x = []
     for i in range(len(neighbor_values)):
+        if neighbor_compositions[i] == tuple(composition):
+            continue
         x.append([all_temp, neighbor_values[i], rf"{name}{neighbor_compositions[i]}"])
     x.append([all_temp, interpolated_values, rf"{name}{composition}"])
-    x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp], str(', '.join([str(comp) for comp in neighbor_compositions]))])
+    x.append([rf"{property_name}{composition} ({config["base_units"][property_name]})", rf"{property_name} vs temperature", [min_temp, max_temp], metadata])
     return [x]
