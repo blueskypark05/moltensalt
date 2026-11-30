@@ -1,28 +1,45 @@
 {
-	"source": "MOLTEN-SALT REACTOR PROGRAM SEMIANNUAL PROGRESS REPORT For Period Ending August 31, 1968, ORNL-4344",
-	"url": "http://www.osti.gov/servlets/purl/4805939",
-	"experiment": [
-		{
-			"id": 1,
-			"name": "FLiBe",
-			"composition": [
-				{
-					"id": 1,
-					"LiF": 0.66,
-					"BeF2": 0.34,
-					"unit": "mole fraction",
-					"thermal_properties": [
-						{
-							"id": 1,
-							"property": "heat capacity",
-							"value": "0.577",
-							"unit": "cal/g*C",
-							"temperature_range": "500-720 K",
-							"uncertainty": "1.4%"
-						}
-					]
-				}
-			]
-		}
-	]
+  "source": "MOLTEN-SALT REACTOR PROGRAM SEMIANNUAL PROGRESS REPORT For Period Ending August 31, 1968, ORNL-4344",
+  "url": "http://www.osti.gov/servlets/purl/4805939",
+  "experiment": [
+    {
+      "id": 1,
+      "name": "FLiBe",
+      "composition": [
+        {
+          "id": 1,
+          "LiF": 0.66,
+          "BeF2": 0.34,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "heat capacity",
+              "value": "0.577",
+              "unit": "cal/g*C",
+              "temperature_range": [
+                500,
+                720,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": null,
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.002886751345948129,
+                  "type": "relative"
+                },
+                "u_fit": {
+                  "value": 0.014,
+                  "type": "relative"
+                },
+                "u_total": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

@@ -46,7 +46,14 @@ class SelectWindow(QDialog):
     def populate_tree(self, data, parent_item):
         if isinstance(data, dict):
             for key, value in data.items():
-                item = QTreeWidgetItem([str(key)])
+                label = str(key)
+                if isinstance(key, tuple) and isinstance(value, list) and value:
+                    rounded = value[0].get("composition_rounded")
+                    if rounded is not None:
+                        label = str(tuple(rounded))
+                item = QTreeWidgetItem([label])
+                if label != str(key):
+                    item.setToolTip(0, f"Raw composition: {key}")
                 parent_item.addChild(item)
                 self.populate_tree(value, item)
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)

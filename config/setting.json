@@ -1,13 +1,21 @@
 {
     "materials": {
-            "MgCl2-NaCl": ["MgCl2", "NaCl"],
             "LiCl-KCl": ["LiCl", "KCl"],
             "MgCl2-KCl-NaCl": ["MgCl2", "KCl", "NaCl"],
-            "KCl-MgCl2": ["KCl", "MgCl2"],
             "FLiBe": ["LiF", "BeF2"],
             "NaF-KF-UF4": ["NaF", "KF", "UF4"],
             "FLiNaK": ["LiF", "NaF", "KF"],
             "NaCl-UCl3": ["NaCl", "UCl3"]
+        },
+    "material_aliases": {
+            "MgCl2-NaCl": {
+                "canonical": "MgCl2-KCl-NaCl",
+                "zero_components": ["KCl"]
+            },
+            "KCl-MgCl2": {
+                "canonical": "MgCl2-KCl-NaCl",
+                "zero_components": ["NaCl"]
+            }
         },
     "composition": {
             "UF4": 314.02,
@@ -52,5 +60,10 @@
         "thermal conductivity": {"model": "polynomial", "degree": 2},
         "heat capacity": {"model": "polynomial","degree": 2}
     },
-    "composition_rounding_digits": 3
+    "composition_rounding_digits": 3,
+    "quality_criteria_weights": {
+        "error": 0.3333333333333333,
+        "N": 0.3333333333333333,
+        "consistency": 0.3333333333333333
+    }
 }

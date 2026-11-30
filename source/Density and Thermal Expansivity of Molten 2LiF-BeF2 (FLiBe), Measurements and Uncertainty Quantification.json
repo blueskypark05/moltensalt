@@ -17,9 +17,25 @@
               "property": "density",
               "value": "2245-0.424*T",
               "unit": "kg/m^3",
-              "temperature_range": "447-820 C",
-              "uncertainty": "0.3%",
-              "comment": "T is in degrees Celsius. The linear fit residual is 0.1%."
+              "temperature_range": [
+                447,
+                820,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "Average fit residual0.1% is not an approved residual standard deviation. Adopt final body equation; retain Table1 discrepancy in review_note.",
+              "quality": {
+                "n_points": 61,
+                "u_measurement": {
+                  "value": 0.001720846444723507,
+                  "type": "relative"
+                },
+                "u_fit": {
+                  "value": 0.0033387188432228774,
+                  "type": "relative"
+                },
+                "u_total": null
+              }
             }
           ]
         }

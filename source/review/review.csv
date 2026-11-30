@@ -1,4 +1,4 @@
 ﻿file,experiment_id,composition_id,property,salt_system,unit,converted_unit,temperature_range,formula,status,issues,sample_values
-Electrical Conductivity and Density of Fused Binary Mixtures of Magnesium Chloride and Other Chlorides.json,1,2,density,MgCl2-NaCl,g/cm^3,$g/cm^3$,730-900 C,1.618-0.00048*(T-800),검토 필요,"composition sum is 98.3, expected 100 (weight percent)",101 points checked; 730 C=1.6516 | 815 C=1.6108 | 900 C=1.57
+Electrical Conductivity and Density of Fused Binary Mixtures of Magnesium Chloride and Other Chlorides.json,1,2,density,MgCl2-KCl-NaCl,g/cm^3,$g/cm^3$,730-900 C,1.618-0.00048*(T-800),검토 필요,"composition sum is 98.3, expected 100 (weight percent)",101 points checked; 730 C=1.6516 | 815 C=1.6108 | 900 C=1.57
 NaF-KF-UF4(Thermal conductivity).json,1,1,thermal conductivity,NaF-KF-UF4,W/m-K,$W/(m·K)$,NA,0.8619,수정 필요,"temperature_range must be 'start-end C', 'start-end °C', or 'start-end K'",
 "PHYSICAL PROPERTIES OF MOLTEN-SALT REACTOR FUEL, COOLANT, AND FLUSH SALTS.json",1,1,thermal conductivity,FLiBe,W/cm-K,$W/(m·K)$,463-483 K,0.01,수정 필요,"formula, conversion, or sample check failed: formula is missing or too long",

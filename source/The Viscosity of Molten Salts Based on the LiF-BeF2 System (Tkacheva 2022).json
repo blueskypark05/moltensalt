@@ -1,0 +1,42 @@
+{
+  "source": "Tkacheva, Rudenko, Kataev, Mushnikov, Kholkina, Zaikov, The Viscosity of Molten Salts Based on the LiF-BeF2 System, Russian Journal of Non-Ferrous Metals 63(3), 276-283 (2022)",
+  "url": "https://doi.org/10.3103/S1067821222030117",
+  "experiment": [
+    {
+      "id": 1,
+      "name": "FLiBe",
+      "composition": [
+        {
+          "id": 1,
+          "LiF": 0.66,
+          "BeF2": 0.34,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "viscosity",
+              "value": "10**(-0.40+804.52/(T-273.15))",
+              "unit": "mPa s",
+              "temperature_range": [
+                753.65,
+                974.15,
+                "K"
+              ],
+              "temperature_unit": "K",
+              "comment": "Eq. (1) log10(eta/mPa s) = a + b/t, t in degC, Table 2 a=-0.40, b=804.52; written here with T in K. Range = data span of curve 1 in Fig. 6 (1/t from 0.00143 to 0.00208, 480.5-701 degC), the plot on which Eq. (1) is shown. Fig. 5 shows curve 1 from about 471 to 801 degC, but above about 700 degC those plotted points lie 5-9% below Eq. (1); not included.",
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.008660254037844387,
+                  "type": "relative"
+                },
+                "u_fit": null,
+                "u_total": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

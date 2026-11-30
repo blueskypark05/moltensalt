@@ -1,4 +1,5 @@
 import math
+from copy import deepcopy
 from PyQt6.QtWidgets import QComboBox, QDialog, QLabel, QVBoxLayout, QHBoxLayout, QLineEdit, QPushButton
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -11,7 +12,7 @@ class PhaseDiagramWindow(QDialog):
         self.resize(600, 400)
         self.data = data
         self.config = config
-        self.composition = composition
+        self.composition = deepcopy(composition)
         self.composition_number = []
         self.initUI()
 
@@ -63,7 +64,7 @@ class PhaseDiagramWindow(QDialog):
         layout.addWidget(btn1)
         
         btn2 = QPushButton("Save", self)
-        btn2.clicked.connect(self.accept)
+        btn2.clicked.connect(self.save_composition)
         layout.addWidget(btn2)
 
         return layout
@@ -98,10 +99,13 @@ class PhaseDiagramWindow(QDialog):
             property_name = self.select_property.currentText()
             saved_composition = self.composition.get(property_name, {}).get(material_name)
             for index, item in enumerate(self.config["materials"][material_name]):
-                initial_value = "" if saved_composition is None else str(saved_composition[index])
+                initial_value = "" if saved_composition is None else format(saved_composition[index], ".12g")
                 self.composition_layout.addWidget(QLabel(f"{item}: "))
                 line_edit = QLineEdit(initial_value)
-                line_edit.editingFinished.connect(lambda i=index: self.on_composition_changed(i))
+                if index == len(self.config["materials"][material_name]) - 1:
+                    line_edit.setReadOnly(True)
+                else:
+                    line_edit.editingFinished.connect(lambda i=index: self.on_composition_changed(i))
                 self.composition_layout.addWidget(line_edit)
                 self.composition_number.append(line_edit)
                 self.composition_inputs.append(False)
@@ -126,17 +130,14 @@ class PhaseDiagramWindow(QDialog):
             return
 
         self.composition_inputs[item] = True
-        if self.composition_inputs.count(False) == 1:
-            for i in range(len(self.composition_inputs)):
-                if not self.composition_inputs[i]:
-                    remaining = 1 - sum(
-                        float(self.composition_number[j].text())
-                        for j in range(len(self.composition_inputs))
-                        if j != i
-                    )
-                    if 0 <= remaining <= 1:
-                        self.composition_number[i].setText(f"{remaining:.3f}")
-                        self.composition_inputs = [False] * len(self.composition_inputs)
+        last = len(self.composition_number) - 1
+        try:
+            remaining = 1 - sum(float(self.composition_number[j].text()) for j in range(last))
+            if 0 <= remaining <= 1:
+                self.composition_number[last].setText(format(remaining, ".12g"))
+                self.composition_inputs[last] = True
+        except ValueError:
+            pass
         self.update_phase_diagram_graph()
 
     def create_phase_diagram_graph(self):
@@ -250,10 +251,18 @@ class PhaseDiagramWindow(QDialog):
             return None
         property_name = self.select_property.currentText()
         material_name = self.select_material.currentText()
-        self.composition[property_name] = self.composition.get(property_name, {})
-        self.composition[property_name][material_name] = tuple(composition[i] for i, item in enumerate(self.config["materials"][material_name]))
         return composition
 
+    def save_composition(self):
+        composition = self.get_user_composition(len(self.composition_number))
+        if composition is None:
+            from app.dialogs import critical
+            critical("Input Error", "Enter a valid composition whose fractions sum to 1.", self)
+            return
+        property_name = self.select_property.currentText()
+        material_name = self.select_material.currentText()
+        self.composition.setdefault(property_name, {})[material_name] = tuple(composition)
+        self.accept()
+
     def get_composition_data(self):
-        self.get_user_composition(len(self.composition_number))
         return {"composition": self.composition, "property": self.select_property.currentText(), "material": self.select_material.currentText()}

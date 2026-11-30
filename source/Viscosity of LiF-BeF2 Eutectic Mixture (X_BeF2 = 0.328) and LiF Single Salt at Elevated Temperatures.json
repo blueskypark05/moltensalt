@@ -17,9 +17,25 @@
               "property": "viscosity",
               "value": "0.07803*10**(-3)*exp(33443/(8.314*T))",
               "unit": "Pa*s",
-              "temperature_range": "812.5-1573 K",
-              "uncertainty": "1.3%",
-              "comment": "T is in kelvin. The correlation has a standard deviation of 1.0% and a maximum deviation of 2.5%."
+              "temperature_range": [
+                812.5,
+                1573,
+                "K"
+              ],
+              "temperature_unit": "K",
+              "comment": "T is in kelvin. The correlation has a standard deviation of 1.0% and a maximum deviation of 2.5%.",
+              "quality": {
+                "n_points": 26,
+                "u_measurement": {
+                  "value": 0.007505553499465135,
+                  "type": "relative"
+                },
+                "u_fit": {
+                  "value": 0.01,
+                  "type": "relative"
+                },
+                "u_total": null
+              }
             }
           ]
         }

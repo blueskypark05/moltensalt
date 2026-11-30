@@ -18,27 +18,72 @@
               "property": "density",
               "value": "4.7509-0.00113*T",
               "unit": "g/cm^3",
-              "temperature_range": "568-845 C",
-              "uncertainty": "1.1%",
-              "comment": "T is in degrees Celsius."
+              "temperature_range": [
+                568,
+                845,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "T is in degrees Celsius.",
+              "quality": {
+                "n_points": 10,
+                "u_measurement": {
+                  "value": 0.010995301504222094,
+                  "type": "relative"
+                },
+                "u_fit": {
+                  "value": 0.0009446923395312935,
+                  "type": "relative"
+                },
+                "u_total": null
+              }
             },
             {
               "id": 2,
               "property": "viscosity",
-              "value": "736.58*exp(-0.006*T)",
+              "value": "741.209*exp(-0.00629071*T)",
               "unit": "mPa*s",
-              "temperature_range": "595-797 C",
-              "uncertainty": "approximately 13-23%",
-              "comment": "T is in degrees Celsius. R^2 = 0.9482 is a fit-quality metric."
+              "temperature_range": [
+                595,
+                797,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "T is in degrees Celsius. Reconstructed equation: ordinary least squares of ln(eta) on t over the nine Table 46 points (PDF p.99), user decision 2026-10-21. The Figure 44 chart label 736.58*exp(-0.006*T) has a rounded exponent and lies on average about 17 % above Table 46; it is kept for comparison only.",
+              "quality": {
+                "n_points": 9,
+                "u_measurement": {
+                  "value": 0.14844885474281633,
+                  "type": "relative"
+                },
+                "u_fit": {
+                  "value": 0.1251081179759796,
+                  "type": "relative"
+                },
+                "u_total": null
+              }
             },
             {
               "id": 3,
               "property": "heat capacity",
               "value": "106.1",
               "unit": "J/(mol*K)",
-              "temperature_range": "600-800 C",
-              "uncertainty": "1.2%",
-              "comment": "Reported as temperature-independent over the stated range."
+              "temperature_range": [
+                600,
+                800,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "Reported as temperature-independent over the stated range.",
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.011687087653157398,
+                  "type": "relative"
+                },
+                "u_fit": null,
+                "u_total": null
+              }
             }
           ]
         }

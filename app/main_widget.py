@@ -1,16 +1,25 @@
 import json
+import numpy as np
 from collections import Counter
 
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QScrollArea, QLabel, QLineEdit, QComboBox, QDialog, QFileDialog
+from PyQt6.QtWidgets import (
+    QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QScrollArea, QVBoxLayout, QWidget,
+)
 from PyQt6.QtCore import Qt
 from app.file_widget import FileWidget
 from core.make_tree import make_tree
 from app.dialogs import critical
 from app.select_widget import SelectWindow
-from core.data_calculation import calculate_raw_data, calculate_composition_data, calculate_new_composition_data
+from core.data_calculation import (
+    calculate_composition_data,
+    calculate_new_composition_data,
+    calculate_raw_data,
+)
 from app.graph import create_graph_canvases
 from app.phase_diagram import PhaseDiagramWindow
 from core.add_file import AddFile
+from core.input_schema import _normalized_thermal
 
 class MainWidget(QWidget):
     def __init__(self, config):
@@ -93,6 +102,9 @@ class MainWidget(QWidget):
         self.maxtemperature_input = QLineEdit()
         self.maxtemperature_input.setPlaceholderText("Max Temperature")
         temperature_layout.addWidget(self.maxtemperature_input)
+        self.step_input = QLineEdit()
+        self.step_input.setPlaceholderText("Step (auto)")
+        temperature_layout.addWidget(self.step_input)
         temperature_layout.addStretch()
 
         downlayout.addLayout(temperature_layout)
@@ -135,13 +147,21 @@ class MainWidget(QWidget):
         if select_dialog.exec() == QDialog.DialogCode.Accepted:
             self.data = select_dialog.get_data()
 
-    def state_records(self, data):
+    def state_records(self, data, files=None):
+        files = self.filelist if files is None else files
         records = []
         for property_name, materials in data.items():
             for material, compositions in materials.items():
                 for composition, correlations in compositions.items():
                     for correlation in correlations:
+                        index = correlation.get("index", "")
+                        try:
+                            source_file = files[int(str(index).split("-", 1)[0]) - 1]
+                        except (IndexError, ValueError):
+                            source_file = ""
                         records.append({
+                            "source_file": source_file,
+                            "record_index": index,
                             "property": property_name,
                             "material": material,
                             "composition": list(composition),
@@ -149,12 +169,30 @@ class MainWidget(QWidget):
                             "unit": correlation.get("unit"),
                             "temperature_range": correlation.get("temperature_range"),
                             "weight": correlation.get("weight"),
+                            "source_id": correlation.get("source_id", ""),
+                            "experiment_id": correlation.get("experiment_id", ""),
+                            "formula_id": correlation.get("formula_id", ""),
+                            "raw_quality": correlation.get("raw_quality"),
                             "selected": correlation.get("selected", False),
                         })
         return records
 
     def state_record_key(self, record):
-        return json.dumps(record | {"selected": False}, ensure_ascii=False, sort_keys=True)
+        fields = ("source_file", "record_index", "property", "material", "composition",
+                  "correlation", "unit", "temperature_range", "weight")
+        return json.dumps({field: record.get(field) for field in fields}, ensure_ascii=False, sort_keys=True)
+
+    def source_record_key(self, record):
+        fields = ("source_file", "property", "material", "composition", "correlation", "unit", "temperature_range", "weight")
+        normalized = dict(record)
+        try:
+            thermal = _normalized_thermal({"value": record.get("correlation"),
+                "temperature_range": record.get("temperature_range"), "unit": record.get("unit")})
+            normalized["correlation"] = thermal["value"]
+            normalized["temperature_range"] = thermal["temperature_range"]
+        except (TypeError, ValueError):
+            pass
+        return json.dumps({field: normalized.get(field) for field in fields}, ensure_ascii=False, sort_keys=True)
 
     def correlations(self, data):
         for property_data in data.values():
@@ -171,8 +209,9 @@ class MainWidget(QWidget):
         state = {
             "files": self.filelist,
             "records_by_file": self.records_by_file,
-            "records": self.state_records(self.data),
+            "records": self.state_records(self.data, self.filelist),
             "temperature_range": [self.mintemperature_input.text(), self.maxtemperature_input.text()],
+            "step": self.step_input.text(),
             "mode": self.select_combobox.currentText(),
             "composition": self.composition,
             "property": self.property,
@@ -181,52 +220,60 @@ class MainWidget(QWidget):
         try:
             with open(file_path, "w", encoding="utf-8") as f:
                 json.dump(state, f, ensure_ascii=False, indent=2)
-        except OSError as e:
+        except (OSError, TypeError) as e:
             critical("Save State Error", str(e), self)
 
-    def load_state(self):
-        file_path, _ = QFileDialog.getOpenFileName(self, "Load State", "", "JSON Files (*.json)")
-        if not file_path:
-            return
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                state = json.load(f)
-            files = state["files"]
-            saved_records_by_file = state["records_by_file"]
-            records = state["records"]
-            if not isinstance(files, list) or not isinstance(saved_records_by_file, list) or not isinstance(records, list):
-                raise ValueError("Invalid state file.")
-            if len(files) != len(saved_records_by_file) or any(not isinstance(path, str) for path in files):
-                raise ValueError("Invalid source file list.")
-            source_records_by_file = [AddFile(path, self.config)[1] for path in files]
-            source_data = make_tree(source_records_by_file, self.config, files)
-            data = make_tree(saved_records_by_file, self.config, files)
-            current_records = self.state_records(data)
-            saved_keys = [self.state_record_key(record) for record in records]
-            source_keys = [self.state_record_key(record) for record in self.state_records(source_data)]
-            if Counter(saved_keys) - Counter(source_keys):
-                raise ValueError("A saved correlation is missing or has changed in the source files.")
-            current_keys = [self.state_record_key(record) for record in current_records]
-            if Counter(saved_keys) != Counter(current_keys):
-                raise ValueError("Invalid state file.")
-            selected = {}
-            for record in records:
-                selected.setdefault(self.state_record_key(record), []).append(record.get("selected", False))
-            for record, correlation in zip(current_records, self.correlations(data)):
-                correlation["selected"] = selected[self.state_record_key(record)].pop(0)
+    def _load_state_data(self, state):
+        files = state["files"]
+        saved_records_by_file = state["records_by_file"]
+        records = state["records"]
+        if not isinstance(files, list) or not isinstance(saved_records_by_file, list) or not isinstance(records, list):
+            raise ValueError("Invalid state file.")
+        if len(files) != len(saved_records_by_file) or any(not isinstance(path, str) for path in files):
+            raise ValueError("Invalid source file list.")
+        source_records_by_file = [AddFile(path, self.config)[1] for path in files]
+        source_data = make_tree(source_records_by_file, self.config, files)
+        data = make_tree(saved_records_by_file, self.config, files)
+        current_records = self.state_records(data, files)
+        saved_keys = [self.state_record_key(record) for record in records]
+        source_keys = [self.source_record_key(record) for record in self.state_records(source_data, files)]
+        if Counter(self.source_record_key(record) for record in records) - Counter(source_keys):
+            raise ValueError("A saved correlation is missing or has changed in the source files.")
+        current_keys = [self.state_record_key(record) for record in current_records]
+        if Counter(saved_keys) != Counter(current_keys):
+            raise ValueError("Invalid state file.")
+        selected = {}
+        for record in records:
+            selected.setdefault(self.state_record_key(record), []).append(record.get("selected", False))
+        for record, correlation in zip(current_records, self.correlations(data)):
+            correlation["selected"] = selected[self.state_record_key(record)].pop(0)
 
-            mode = state.get("mode", "raw data")
-            if self.select_combobox.findText(mode) < 0:
-                raise ValueError("The saved calculation mode is not available.")
-            composition = state.get("composition", {})
-            property_name = state.get("property", "")
-            material = state.get("material", "")
-            if property_name and (property_name not in data or material not in data[property_name]):
-                raise ValueError("The saved property or salt system is not available.")
-        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
-            critical("Load State Error", str(e), self)
-            return
+        mode = state.get("mode", "raw data")
+        if self.select_combobox.findText(mode) < 0:
+            raise ValueError("The saved calculation mode is not available.")
+        composition = state.get("composition", {})
+        property_name = state.get("property", "")
+        material = state.get("material", "")
+        if property_name and (property_name not in data or material not in data[property_name]):
+            raise ValueError("The saved property or salt system is not available.")
+        return {
+            "files": files,
+            "records_by_file": saved_records_by_file,
+            "data": data,
+            "composition": composition,
+            "property": property_name,
+            "material": material,
+            "mode": mode,
+        }
 
+    def _apply_loaded_state(self, state, loaded):
+        files = loaded["files"]
+        saved_records_by_file = loaded["records_by_file"]
+        data = loaded["data"]
+        composition = loaded["composition"]
+        property_name = loaded["property"]
+        material = loaded["material"]
+        mode = loaded["mode"]
         self.filelist = files
         self.records_by_file = saved_records_by_file
         self.data = data
@@ -237,7 +284,22 @@ class MainWidget(QWidget):
         if isinstance(temperature_range, list) and len(temperature_range) == 2:
             self.mintemperature_input.setText(str(temperature_range[0]))
             self.maxtemperature_input.setText(str(temperature_range[1]))
+        self.step_input.setText(str(state.get("step", "")))
         self.select_combobox.setCurrentText(mode)
+
+    def load_state(self):
+        file_path, _ = QFileDialog.getOpenFileName(self, "Load State", "", "JSON Files (*.json)")
+        if not file_path:
+            return
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                state = json.load(f)
+            loaded = self._load_state_data(state)
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
+            critical("Load State Error", str(e), self)
+            return
+
+        self._apply_loaded_state(state, loaded)
 
     def run_action(self):
         try:
@@ -249,9 +311,17 @@ class MainWidget(QWidget):
         if min_temp >= max_temp:
             critical("Input Error", "Minimum temperature must be less than maximum temperature.", self)
             return
+        step_text = self.step_input.text().strip()
+        try:
+            step = None if not step_text else float(step_text)
+            if step is not None and (not np.isfinite(step) or step <= 0):
+                raise ValueError
+        except ValueError:
+            critical("Input Error", "Step must be a positive finite number or blank.", self)
+            return
         if self.select_combobox.currentText() == "raw data":
             try:
-                graph_data = calculate_raw_data(self.data, min_temp, max_temp, self.config)
+                graph_data = calculate_raw_data(self.data, min_temp, max_temp, self.config, step=step)
                 graph_canvases = create_graph_canvases(graph_data, "raw data")
             except ValueError as e:
                 critical("Data Processing Error", str(e), self)
@@ -259,7 +329,7 @@ class MainWidget(QWidget):
             self.display_graph_canvases(graph_canvases)
         elif self.select_combobox.currentText() == "composition":
             try:
-                graph_data = calculate_composition_data(self.data, min_temp, max_temp, self.config)
+                graph_data = calculate_composition_data(self.data, min_temp, max_temp, self.config, step=step)
                 graph_canvases = create_graph_canvases(graph_data, "composition")
             except ValueError as e:
                 critical("Data Processing Error", str(e), self)
@@ -270,7 +340,7 @@ class MainWidget(QWidget):
                 critical("Input Error", "Please select and save a new composition in the phase diagram first.", self)
                 return
             try:
-                graph_data = calculate_new_composition_data(self.data, min_temp, max_temp, self.config, (self.property, self.material, (self.composition[self.property][self.material])))
+                graph_data = calculate_new_composition_data(self.data, min_temp, max_temp, self.config, (self.property, self.material, (self.composition[self.property][self.material])), step=step)
                 graph_canvases = create_graph_canvases(graph_data, "new composition")
             except (ValueError, KeyError) as e:
                 critical("Data Processing Error", str(e), self)

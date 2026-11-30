@@ -1,39 +1,57 @@
 {
-	"source": "Heats of fusion and heat capacities of lithium chloride-potassium chloride eutectic and potassium nitrate.",
-	"url": "https://doi.org/10.1021/je60056a023",
-	"experiment": [
-		{
-			"id": 1,
-			"name": "LiCl-KCl",
-			"composition": [
-				{
-					"id": 1,
-					"LiCl": 0.59,
-					"KCl": 0.41,
-					"unit": "mole fraction",
-					"thermal_properties": [
-						{
-							"id": 1,
-							"property": "heat capacity",
-							"value": "17.3",
-							"unit": "cal/(mol*deg)",
-							"temperature_range": "625-853 K",
-							"uncertainty": "+-0.6",
-							"comment": "In liquid. Soild, 12.3+-0.2"
-							
-						},
-						{
-							"id": 2,
-							"property": "Heats for fusion",
-							"value": "3.10",
-							"unit": "kcal/mol",
-							"temperature_range": "NONE",
-							"uncertainty": "+-0.2"
-
-						}
-					]
-				}
-			]
-		}
-	]
+  "source": "Heats of fusion and heat capacities of lithium chloride-potassium chloride eutectic and potassium nitrate.",
+  "url": "https://doi.org/10.1021/je60056a023",
+  "experiment": [
+    {
+      "id": 1,
+      "name": "LiCl-KCl",
+      "composition": [
+        {
+          "id": 1,
+          "LiCl": 0.59,
+          "KCl": 0.41,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "heat capacity",
+              "value": "17.3",
+              "unit": "cal/(mol*deg)",
+              "temperature_range": [
+                625,
+                853,
+                "K"
+              ],
+              "temperature_unit": "K",
+              "comment": "In liquid. Soild, 12.3+-0.2",
+              "quality": {
+                "n_points": 17,
+                "u_measurement": {
+                  "value": 0.03468208092485549,
+                  "type": "relative"
+                },
+                "u_fit": null,
+                "u_total": null
+              }
+            },
+            {
+              "id": 2,
+              "property": "Heats for fusion",
+              "value": "3.10",
+              "unit": "kcal/mol",
+              "temperature_range": null,
+              "temperature_unit": null,
+              "comment": null,
+              "quality": {
+                "n_points": null,
+                "u_measurement": null,
+                "u_fit": null,
+                "u_total": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

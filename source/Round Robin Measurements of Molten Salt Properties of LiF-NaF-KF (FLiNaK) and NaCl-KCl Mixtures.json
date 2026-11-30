@@ -1,30 +1,40 @@
 {
-    "source": "Round Robin Measurements of Molten Salt Properties for LiF-NaF-KF (FLiNaK) and NaCl-KCl Mixtures",
-    "url": "https://pubs.acs.org/doi/10.1021/acs.jced.5c00421",
-    "experiment": [
+  "source": "Round Robin Measurements of Molten Salt Properties for LiF-NaF-KF (FLiNaK) and NaCl-KCl Mixtures",
+  "url": "https://pubs.acs.org/doi/10.1021/acs.jced.5c00421",
+  "experiment": [
+    {
+      "id": 1,
+      "name": "FLiNaK",
+      "composition": [
         {
-            "id": 1,
-            "name": "FLiNaK",
-            "composition": [
-                {
-                    "id": 1,
-                    "LiF": 0.4500,
-                    "NaF": 0.1370,
-                    "KF": 0.4130,
-                    "unit": "mole fraction",
-                    "thermal_properties": [
-                        {
-                            "id": 1,
-                            "property": "density",
-                            "value": "2.45-6.85*10**(-4)*T",
-                            "unit": "g/cm^3",
-                            "temperature_range": "480-800 C",
-                            "uncertainty": "not reported",
-			                "comment": "T is temperature in degrees Celsius. The correlation was obtained by treating the density measurements from all round-robin participants as one combined data set. 5% of maximum residual"
-                        }
-                    ]
-                }
-            ]
+          "id": 1,
+          "LiF": 0.45,
+          "NaF": 0.137,
+          "KF": 0.413,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "density",
+              "value": "2.45-6.85*10**(-4)*T",
+              "unit": "g/cm^3",
+              "temperature_range": [
+                480,
+                800,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "Main PDF p.13 explicitly publishes pooled density2.45-0.000685*T g/cm3,T C. SI TableS3 pp.4-7 supplies112 FLiNaK table rows spanning470-909 C, supporting retained local480-800 C interior; no wider range approved. Nominal45.0/13.7/41.3mol% from main paper retained. Value-only approval is faithful reproduction of the published pooled equation, not independent reconstruction or weighting approval. Table10 includes group172 not tabulated for FLiNaK in SI; group169 anomalous first heating needs membership clarification.112 table rows MUST NOT be used as pooled-regression N. Maximum5% residual is not standard uncertainty. Common salt batch prevents automatic independence assumption.",
+              "quality": {
+                "n_points": null,
+                "u_measurement": null,
+                "u_fit": null,
+                "u_total": null
+              }
+            }
+          ]
         }
-    ]
+      ]
+    }
+  ]
 }

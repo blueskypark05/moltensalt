@@ -1,30 +1,43 @@
 {
-	"source": "Fusion properties and heat capacities of the eutectic lithium fluoride-sodium fluoride-potassium fluoride melt",
-	"url": "https://pubs.acs.org/doi/abs/10.1021/je00029a041",
-	"experiment": [
-		{
-			"id": 1,
-			"name": "FLiNaK",
-			"composition": [
-				{
-					"id": 1,
-					"LiF": 0.465,	
-					"NaF": 0.115,
-					"KF": 0.42,
-					"unit": "mole fraction",
-					"thermal_properties": [
-						{
-							"id": 1,
-							"property": "heat capacity",
-							"value": "9.6360+10.487*10**-3*(T)",
-							"unit": "cal/mol-K",
-							"temperature_range": "750-860 K",
-							"uncertainty": "2%",
-							"comment": "상관식 온도 단위는 K"
-						}
-					]
-				}
-			]
-		}
-	]
+  "source": "Fusion properties and heat capacities of the eutectic lithium fluoride-sodium fluoride-potassium fluoride melt",
+  "url": "https://pubs.acs.org/doi/abs/10.1021/je00029a041",
+  "experiment": [
+    {
+      "id": 1,
+      "name": "FLiNaK",
+      "composition": [
+        {
+          "id": 1,
+          "LiF": 0.466,
+          "NaF": 0.114,
+          "KF": 0.42,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "heat capacity",
+              "value": "9.6360+10.487*10**-3*(T)",
+              "unit": "cal/mol-K",
+              "temperature_range": [
+                750,
+                860,
+                "K"
+              ],
+              "temperature_unit": "K",
+              "comment": "상관식 온도 단위는 K",
+              "quality": {
+                "n_points": 23,
+                "u_measurement": {
+                  "value": 0.011547005383792516,
+                  "type": "relative"
+                },
+                "u_fit": null,
+                "u_total": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

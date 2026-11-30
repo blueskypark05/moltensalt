@@ -170,10 +170,8 @@ class FileWidget(QDialog):
                     rejected[path_key].add(row["_record_index"])
         for index, file_path in enumerate(self.filelist):
             indexes = rejected.get(normcase(str(Path(file_path).resolve())), set())
-            self.records_by_file[index] = [
-                record for record_index, record in enumerate(self.records_by_file[index])
-                if indexes is not None and record_index not in indexes
-            ]
+            self.records_by_file[index] = [record for record in self.records_by_file[index]
+                if indexes is not None and record[1].get("_source_record_index") not in indexes]
         if rejected:
             warning("Data Audit", "See source/review/review.csv.")
         self.export_data = self.records_by_file

@@ -18,9 +18,22 @@
               "property": "density",
               "value": "4.8015-0.0012*T",
               "unit": "g/cm^3",
-              "temperature_range": "560-900 C",
-              "uncertainty": "5%",
-              "comment": "T is in degrees Celsius."
+              "temperature_range": [
+                560,
+                900,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "T is in degrees Celsius.",
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.04,
+                  "type": "relative"
+                },
+                "u_fit": null,
+                "u_total": null
+              }
             }
           ]
         }
@@ -42,9 +55,22 @@
               "property": "density",
               "value": "4.5722-0.0009*T",
               "unit": "g/cm^3",
-              "temperature_range": "600-900 C",
-              "uncertainty": "5%",
-              "comment": "T is in degrees Celsius."
+              "temperature_range": [
+                600,
+                900,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "T is in degrees Celsius.",
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.04,
+                  "type": "relative"
+                },
+                "u_fit": null,
+                "u_total": null
+              }
             }
           ]
         }

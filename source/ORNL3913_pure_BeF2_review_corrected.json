@@ -1,0 +1,39 @@
+{
+  "source": "ORNL-3913 Table2.4 pure BeF2, reviewer-corrected equation",
+  "url": "",
+  "experiment": [
+    {
+      "id": 1,
+      "name": "FLiBe",
+      "composition": [
+        {
+          "id": 1,
+          "LiF": 0,
+          "BeF2": 1.0,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "viscosity",
+              "value": "10**(14148/T-18.345+3.382*log(T)/log(10))",
+              "unit": "centipoise",
+              "temperature_range": [
+                702,
+                1112,
+                "C"
+              ],
+              "temperature_unit": "K",
+              "comment": null,
+              "quality": {
+                "n_points": null,
+                "u_measurement": null,
+                "u_fit": null,
+                "u_total": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

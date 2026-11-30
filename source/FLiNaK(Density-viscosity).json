@@ -1,37 +1,68 @@
 {
-	"source": "Density and Viscosity of the (LiF + NaF + KF)eut (1) + K2TaF7 (2) + Ta2O5 (3) Melts",
-	"url": "https://pubs.acs.org/doi/10.1021/je050490g",
-	"experiment": [
-		{
-			"id": 1,
-			"name": "FLiNaK",
-			"composition": [
-				{
-					"id": 1,
-					"LiF": 0.465,
-					"NaF": 0.115,
-					"KF": 0.42,
-					"unit": "mole fraction",
-					"thermal_properties": [
-						{
-							"id": 1,
-							"property": "density",
-							"value": "2.5793-6.240*10**-4*(T)",
-							"unit": "g/cm^3",
-							"temperature_range": "933-1163 K",
-							"uncertainty": "0.025%"
-						},
-						{
-							"id": 2,
-							"property": "viscosity",
-							"value": "exp(-3.0489+3847/T)",
-							"unit": "Pa*s",
-							"temperature_range": "933-1163 K",
-							"uncertainty": "2.5%"	
-						}
-					]
-				}
-			]
-		}
-	]
+  "source": "Density and Viscosity of the (LiF + NaF + KF)eut (1) + K2TaF7 (2) + Ta2O5 (3) Melts",
+  "url": "https://pubs.acs.org/doi/10.1021/je050490g",
+  "experiment": [
+    {
+      "id": 1,
+      "name": "FLiNaK",
+      "composition": [
+        {
+          "id": 1,
+          "LiF": 0.465,
+          "NaF": 0.115,
+          "KF": 0.42,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "density",
+              "value": "2.5793-6.240*10**-4*(T)",
+              "unit": "g/cm^3",
+              "temperature_range": [
+                933,
+                1163,
+                "K"
+              ],
+              "temperature_unit": "K",
+              "comment": "Original Table 1 reports SD×10^4=2.5, i.e. absolute standard deviation 2.5e-4 g/cm^3; previous 0.025% label was incorrect. This SD is not approved as standard uncertainty.",
+              "quality": {
+                "n_points": null,
+                "u_measurement": null,
+                "u_fit": {
+                  "value": 0.00012800502342768624,
+                  "type": "relative"
+                },
+                "u_total": null
+              }
+            },
+            {
+              "id": 2,
+              "property": "viscosity",
+              "value": "0.001*exp(-3.0489+3847/T)",
+              "unit": "Pa*s",
+              "temperature_range": [
+                933,
+                1163,
+                "K"
+              ],
+              "temperature_unit": "K",
+              "comment": "Original Eq. (2) returns viscosity in mPa*s; the factor 0.001 converts it to Pa*s. Table 2 fit SD and the separately stated 2.5% experimental error are not approved as standard uncertainty.",
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.014433756729740645,
+                  "type": "relative"
+                },
+                "u_fit": {
+                  "value": 0.0052,
+                  "type": "relative"
+                },
+                "u_total": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

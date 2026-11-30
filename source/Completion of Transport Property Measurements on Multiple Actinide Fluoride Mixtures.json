@@ -18,9 +18,25 @@
               "property": "viscosity",
               "value": "0.0119*exp(6696.33/T)",
               "unit": "cP",
-              "temperature_range": "878.02-1025.04 K",
-              "uncertainty": "3.8-6.4%",
-              "comment": "T is in kelvin. The uncertainty range is calculated from individual measurement errors; no single uncertainty was reported for the fitted correlation."
+              "temperature_range": [
+                878.02,
+                1025.04,
+                "K"
+              ],
+              "temperature_unit": "K",
+              "comment": "T is in kelvin. The uncertainty range is calculated from individual measurement errors; no single uncertainty was reported for the fitted correlation.",
+              "quality": {
+                "n_points": 12,
+                "u_measurement": {
+                  "value": 0.042213129354198874,
+                  "type": "relative"
+                },
+                "u_fit": {
+                  "value": 0.041984639968282306,
+                  "type": "relative"
+                },
+                "u_total": null
+              }
             }
           ]
         }

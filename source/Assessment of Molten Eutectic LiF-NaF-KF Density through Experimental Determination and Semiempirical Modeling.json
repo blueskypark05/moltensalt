@@ -18,9 +18,25 @@
               "property": "density",
               "value": "2.492-6.846*10**(-4)*T",
               "unit": "g/cm^3",
-              "temperature_range": "470-800 C",
-              "uncertainty": "0.14-0.45%",
-              "comment": "T is in degrees Celsius. The reported experimental density uncertainty ranges from 0.14% to 0.45%. The maximum relative deviation of the fitted correlation is 0.77%."
+              "temperature_range": [
+                470,
+                800,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "T is in degrees Celsius. The reported experimental density uncertainty ranges from 0.14% to 0.45%. The maximum relative deviation of the fitted correlation is 0.77%.",
+              "quality": {
+                "n_points": 5,
+                "u_measurement": {
+                  "value": 0.002592424242424242,
+                  "type": "relative"
+                },
+                "u_fit": {
+                  "value": 0.004642276278996776,
+                  "type": "relative"
+                },
+                "u_total": null
+              }
             }
           ]
         }

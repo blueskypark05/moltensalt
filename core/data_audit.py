@@ -99,7 +99,10 @@ def _row(file_name, experiment, composition, thermal, config):
         if LEVEL[level] > LEVEL[status]:
             status = level
 
-    name = experiment.get("name") if isinstance(experiment, dict) else None
+    source_name = experiment.get("name") if isinstance(experiment, dict) else None
+    alias = config.get("material_aliases", {}).get(source_name, {})
+    name = alias.get("canonical", source_name)
+    zero_components = set(alias.get("zero_components", []))
     property_name = thermal.get("property") if isinstance(thermal, dict) else None
     unit = thermal.get("unit") if isinstance(thermal, dict) else None
     record = {
@@ -131,6 +134,8 @@ def _row(file_name, experiment, composition, thermal, config):
     values = {}
     for material in materials:
         value = composition.get(material)
+        if value is None and material in zero_components:
+            value = 0
         if not _number(value):
             flag("수정 필요", f"invalid or missing composition for {material}")
         else:
@@ -141,8 +146,11 @@ def _row(file_name, experiment, composition, thermal, config):
         flag("수정 필요", f"unknown composition unit: {composition_unit!r}; add only after review")
     elif len(values) == len(materials):
         total = sum(values.values())
-        tolerance = 0.01 if expected[composition_unit] == 1 else 1.0
-        if any(value < 0 for value in values.values()) or abs(total - expected[composition_unit]) > tolerance:
+        if any(value < 0 for value in values.values()):
+            flag("수정 필요", f"composition contains a negative fraction ({composition_unit})")
+        elif total <= 0:
+            flag("수정 필요", f"composition sum is {total:g}, expected {expected[composition_unit]:g} ({composition_unit})")
+        elif not math.isclose(total, expected[composition_unit], rel_tol=0, abs_tol=1e-12):
             flag("검토 필요", f"composition sum is {total:g}, expected {expected[composition_unit]:g} ({composition_unit})")
 
     if unit not in config["units"].get(property_name, {}):
@@ -174,6 +182,7 @@ def _row(file_name, experiment, composition, thermal, config):
 
 
 def audit(file_paths=None, source_dir=None, config_path=None, review_path=None):
+    from core.input_schema import _normalized_thermal
     root = Path(__file__).resolve().parents[1]
     source_dir = Path(source_dir or root / "source")
     config_path = Path(config_path or root / "config" / "setting.json")
@@ -206,7 +215,19 @@ def audit(file_paths=None, source_dir=None, config_path=None, review_path=None):
                         if not isinstance(thermal, dict):
                             raise ValueError("each thermal property must be an object")
                         if thermal.get("property") in TARGET_PROPERTIES:
-                            row = _row(path.name, experiment, composition, thermal, config)
+                            try:
+                                audited_thermal = _normalized_thermal(thermal)
+                                row = _row(path.name, experiment, composition, audited_thermal, config)
+                            except (TypeError, ValueError) as error:
+                                row = {
+                                    "file": path.name, "experiment_id": experiment.get("id", ""),
+                                    "composition_id": composition.get("id", ""),
+                                    "property": thermal.get("property", ""), "salt_system": experiment.get("name", ""),
+                                    "unit": thermal.get("unit", ""), "converted_unit": "",
+                                    "temperature_range": thermal.get("temperature_range", ""),
+                                    "formula": thermal.get("value", ""), "status": "수정 필요",
+                                    "issues": f"input normalization failed: {error}", "sample_values": "",
+                                }
                             row.update({
                                 "experiment_index": experiment_index,
                                 "composition_index": composition_index,

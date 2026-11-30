@@ -1,80 +1,132 @@
 {
-    "source": "Evaluation of bubbler sensors for In Situ measurement of density, liquid depth, and surface tension in molten salts",
-    "url": "https://www.sciencedirect.com/science/article/pii/S2666821126001833",
-    "experiment": [
+  "source": "Evaluation of bubbler sensors for In Situ measurement of density, liquid depth, and surface tension in molten salts",
+  "url": "https://www.sciencedirect.com/science/article/pii/S2666821126001833",
+  "experiment": [
+    {
+      "id": 1,
+      "name": "MgCl2-NaCl",
+      "composition": [
         {
-            "id": 1,
-            "name": "MgCl2-NaCl",
-            "composition":[
-                {
-                    "id": 1,
-                    "NaCl": 0.20,
-                    "MgCl2": 0.80,
-                    "unit": "mole fraction",
-                    "thermal_properties": [
-                        {
-                            "id": 1,
-                            "property": "density",
-                            "value": "2.05968-4.97145*10**(-4)*T",
-                            "unit": "g/cm^3",
-                            "temperature_range": "700-820 C",
-                            "uncertainty": "None",
-                            "comment": "온도 범위는 확실치 않음. 그래프를 통한 추정값"
-                        }
-                    ]
+          "id": 1,
+          "NaCl": 0.2,
+          "MgCl2": 0.8,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "density",
+              "value": "2.05968-4.97145*10**(-4)*T",
+              "unit": "g/cm^3",
+              "temperature_range": [
+                700,
+                820,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "온도 범위는 확실치 않음. 그래프를 통한 추정값",
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.00355,
+                  "type": "relative"
                 },
-                {
-                    "id": 2,
-                    "NaCl": 0.40,
-                    "MgCl2": 0.60,
-                    "unit": "mole fraction",
-                    "thermal_properties": [
-                        {
-                            "id": 1,
-                            "property": "density",
-                            "value": "2.08522-5.57461*10**(-4)*T",
-                            "unit": "g/cm^3",
-                            "temperature_range": "600-800 C",
-                            "uncertainty": "None",
-                            "comment": "온도 범위는 확실치 않음. 그래프를 통한 추정값"
-                        }
-                    ]
+                "u_fit": null,
+                "u_total": null
+              }
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "NaCl": 0.4,
+          "MgCl2": 0.6,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "density",
+              "value": "2.08522-5.57461*10**(-4)*T",
+              "unit": "g/cm^3",
+              "temperature_range": [
+                600,
+                800,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "온도 범위는 확실치 않음. 그래프를 통한 추정값",
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.00355,
+                  "type": "relative"
                 },
-                {
-                    "id": 3,
-                    "NaCl": 0.57,
-                    "MgCl2": 0.43,
-                    "unit": "mole fraction",
-                    "thermal_properties": [
-                        {
-                            "id": 1,
-                            "property": "density",
-                            "value": "2.07783-5.98041*10**(-4)*T",
-                            "unit": "g/cm^3",
-                            "temperature_range": "500-750 C",
-                            "uncertainty": "None",
-                            "comment": "온도 범위는 확실치 않음. 그래프를 통한 추정값"
-                        }
-                    ]
+                "u_fit": null,
+                "u_total": null
+              }
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "NaCl": 0.57,
+          "MgCl2": 0.43,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "density",
+              "value": "2.07783-5.98041*10**(-4)*T",
+              "unit": "g/cm^3",
+              "temperature_range": [
+                500,
+                750,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "온도 범위는 확실치 않음. 그래프를 통한 추정값",
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.00355,
+                  "type": "relative"
                 },
-                {
-                    "id": 4,
-                    "NaCl": 0.80,
-                    "MgCl2": 0.20,
-                    "unit": "mole fraction",
-                    "thermal_properties": [
-                        {
-                            "id": 1,
-                            "property": "density",
-                            "value": "1.98708-5.18246*10**(-4)*T",
-                            "unit": "g/cm^3",
-                            "temperature_range": "700-910 C",
-                            "uncertainty": "None",
-                            "comment": "온도 범위는 확실치 않음. 그래프를 통한 추정값"
-                        }
-                    ]
-                }
-            ]
+                "u_fit": null,
+                "u_total": null
+              }
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "NaCl": 0.8,
+          "MgCl2": 0.2,
+          "unit": "mole fraction",
+          "thermal_properties": [
+            {
+              "id": 1,
+              "property": "density",
+              "value": "1.98708-5.18246*10**(-4)*T",
+              "unit": "g/cm^3",
+              "temperature_range": [
+                700,
+                910,
+                "C"
+              ],
+              "temperature_unit": "C",
+              "comment": "온도 범위는 확실치 않음. 그래프를 통한 추정값",
+              "quality": {
+                "n_points": null,
+                "u_measurement": {
+                  "value": 0.00355,
+                  "type": "relative"
+                },
+                "u_fit": null,
+                "u_total": null
+              }
+            }
+          ]
         }
-    ]
+      ]
+    }
+  ]
 }
